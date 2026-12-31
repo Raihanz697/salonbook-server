@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import authRoutes from "./routes/auth.routes";
+import serviceRoutes from "./routes/service.routes";
 import { errorHandler, notFound } from "./middleware/error.middleware";
 
 const app = express();
@@ -32,6 +33,7 @@ app.get("/", (_req, res) => res.json({ success: true, message: "SalonBook API is
 app.get("/api/health", (_req, res) => res.json({ success: true, message: "ok" }));
 
 app.use("/api/auth", authRoutes);
+app.use("/api/services", serviceRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
