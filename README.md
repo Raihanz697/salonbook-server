@@ -13,6 +13,7 @@ Stripe Checkout (verified through a raw-body webhook).
 - **Stripe** — Checkout Sessions + signed webhook
 - **CORS**, **dotenv**
 
+
 ## Database Collections (4)
 
 
