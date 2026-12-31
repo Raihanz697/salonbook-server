@@ -1,6 +1,6 @@
 # SalonBook — Salon Appointment Booking Platform (Server)
 
-Express.js + MongoDB (Mongoose) + TypeScript backend for SalonBook: browse salon
+Express.js + MongoDB (native `mongodb` driver) + TypeScript backend for SalonBook: browse salon
 services, book appointments, get them confirmed by an admin, and pay online via
 Stripe Checkout (verified through a raw-body webhook).
 
@@ -8,7 +8,7 @@ Stripe Checkout (verified through a raw-body webhook).
 
 - **Node.js / Express 5** — HTTP API
 - **TypeScript** (`npm run typecheck`, `npm run build`)
-- **MongoDB + Mongoose 9** — persistence (strictly 4 collections)
+- **MongoDB native driver (`mongodb`, `MongoClient`/`ObjectId`)** — persistence (strictly 4 collections)
 - **JWT** (`jsonwebtoken`) — Bearer-token auth issued after BetterAuth verification
 - **Stripe** — Checkout Sessions + signed webhook
 - **CORS**, **dotenv**
@@ -42,7 +42,7 @@ Type-check only: `npm run typecheck`.
 | Variable                              | Description                                                                 |
 | ------------------------------------- | --------------------------------------------------------------------------- |
 | `PORT`                                | Server port (default `5000`)                                                |
-| `MONGODB_URI`                         | MongoDB connection string (`DATABASE_URL` also accepted)                    |
+| `DATABASE_URL`                        | MongoDB connection string for the `salonbook` database                      |
 | `JWT_SECRET` / `ACCESS_TOKEN_SECRET`  | JWT signing secret (use a long random value in production)                  |
 | `JWT_EXPIRES_IN`                      | Token expiry (default `7d`)                                                 |
 | `CLIENT_URL` / `CORS_ORIGIN`          | Allowed frontend origin(s); also used for Stripe success/cancel URLs        |
@@ -141,11 +141,11 @@ src/
   app.ts                   Express app (webhook raw-body registered before express.json())
   server.ts                Local entrypoint (listen)
   seed.ts                  Seed script (admin + 8 services)
-  config/db.ts             Mongoose connection
+  config/db.ts             MongoClient singleton: getDb(), collection accessors, ObjectId helpers
   config/stripe.ts         Stripe client factory
   middleware/auth.middleware.ts    verifyJWT / verifyAdmin / verifyCustomer
   middleware/error.middleware.ts   404 + central error handler
-  models/                  User, Service, Appointment, Transaction
+  types/documents.ts       User/Service/Appointment/Transaction document types
   routes/                  auth, services, appointments, users, payments, transactions, stats
   utils/httpError.ts       HttpError + asyncHandler
 ```

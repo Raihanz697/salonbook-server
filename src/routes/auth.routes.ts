@@ -1,6 +1,6 @@
 import { Router } from "express";
-import mongoose from "mongoose";
-import User from "../models/User";
+import { ObjectId } from "mongodb";
+import { idFilter, isValidObjectId, usersCollection } from "../config/db";
 import { signToken } from "../middleware/auth.middleware";
 import { HttpError, asyncHandler } from "../utils/httpError";
 
@@ -24,21 +24,28 @@ router.post(
     const rawId = src.id || src.userId || src._id || src.sub;
     if (!email && !rawId) throw new HttpError(400, "email or id is required");
 
+    const users = await usersCollection();
     let user: any = null;
-    if (rawId && mongoose.isValidObjectId(rawId)) user = await User.findById(rawId);
-    if (!user && email) user = await User.findOne({ email });
-    if (!user && rawId && !email) user = await User.findOne({ _id: rawId }).catch(() => null);
+    if (rawId && isValidObjectId(rawId)) user = await users.findOne(idFilter(rawId) as any);
+    if (!user && email) user = await users.findOne({ email });
+    if (!user && rawId && !email) user = await users.findOne(idFilter(rawId) as any).catch(() => null);
 
     if (!user) {
       if (email && src.name) {
-        user = await User.create({
+        const now = new Date();
+        const doc: any = {
+          _id: new ObjectId(),
           name: src.name,
           email,
           image: src.image || "",
-          phone: src.phone,
           role: src.role === "admin" ? "admin" : "customer",
           isBlocked: false,
-        });
+          createdAt: now,
+          updatedAt: now,
+        };
+        if (src.phone) doc.phone = src.phone;
+        await users.insertOne(doc);
+        user = doc;
       } else {
         throw new HttpError(404, "User not found");
       }

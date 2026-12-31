@@ -1,9 +1,7 @@
 import dotenv from "dotenv";
 dotenv.config();
-import mongoose from "mongoose";
-import { connectDB } from "./config/db";
-import User from "./models/User";
-import Service from "./models/Service";
+import { ObjectId } from "mongodb";
+import { closeDB, connectDB, servicesCollection, usersCollection } from "./config/db";
 
 const services = [
   {
@@ -82,8 +80,11 @@ const services = [
 
 async function seed() {
   await connectDB();
+  const users = await usersCollection();
+  const servicesCol = await servicesCollection();
   const adminEmail = (process.env.ADMIN_EMAIL || "admin@salonbook.com").toLowerCase();
-  const admin = await User.findOneAndUpdate(
+  const now = new Date();
+  const admin = await users.findOneAndUpdate(
     { email: adminEmail },
     {
       $set: {
@@ -92,23 +93,29 @@ async function seed() {
         image: process.env.ADMIN_IMAGE || "https://i.pravatar.cc/150?img=12",
         role: "admin",
         isBlocked: false,
+        updatedAt: now,
       },
+      $setOnInsert: { _id: new ObjectId(), createdAt: now },
     },
-    { upsert: true, returnDocument: 'after' }
+    { upsert: true, returnDocument: "after" }
   );
-  console.log(`Admin seeded: ${admin.email} (${admin._id})`);
+  console.log(`Admin seeded: ${admin!.email} (${admin!._id})`);
 
   let count = 0;
   for (const s of services) {
-    await Service.findOneAndUpdate({ serviceName: s.serviceName }, { $set: s }, { upsert: true, returnDocument: 'after' });
+    await servicesCol.updateOne(
+      { serviceName: s.serviceName },
+      { $set: { ...s, updatedAt: now }, $setOnInsert: { _id: new ObjectId(), createdAt: now } },
+      { upsert: true }
+    );
     count++;
   }
   console.log(`Seeded ${count} active services`);
-  await mongoose.disconnect();
+  await closeDB();
 }
 
 seed().catch(async (err) => {
   console.error("Seed failed:", err);
-  await mongoose.disconnect().catch(() => {});
+  await closeDB().catch(() => {});
   process.exit(1);
 });

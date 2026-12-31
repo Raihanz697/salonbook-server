@@ -1,7 +1,13 @@
 import { Router, type Request, type Response } from "express";
-import mongoose from "mongoose";
-import Appointment from "../models/Appointment";
-import Transaction from "../models/Transaction";
+import { ObjectId } from "mongodb";
+import {
+  appointmentsCollection,
+  idFilter,
+  idVariants,
+  isValidObjectId,
+  servicesCollection,
+  transactionsCollection,
+} from "../config/db";
 import { verifyCustomer, verifyJWT } from "../middleware/auth.middleware";
 import { getStripe } from "../config/stripe";
 import { HttpError, asyncHandler } from "../utils/httpError";
@@ -21,9 +27,9 @@ router.post(
     const b = req.body || {};
     const appointmentId = b.appointmentId || b.id || b.appointment;
     if (!appointmentId) throw new HttpError(400, "appointmentId is required");
-    if (!mongoose.isValidObjectId(appointmentId)) throw new HttpError(404, "Appointment not found");
+    if (!isValidObjectId(appointmentId)) throw new HttpError(404, "Appointment not found");
 
-    const appointment: any = await Appointment.findById(appointmentId).populate("serviceId");
+    const appointment: any = await (await appointmentsCollection()).findOne(idFilter(appointmentId) as any);
     if (!appointment) throw new HttpError(404, "Appointment not found");
     if (String(appointment.customerId) !== req.user!.id) throw new HttpError(403, "Forbidden: appointment does not belong to you");
     if (appointment.status !== "confirmed") throw new HttpError(400, "Only confirmed appointments can be paid");
@@ -34,7 +40,10 @@ router.post(
 
     const amount = Number(appointment.servicePrice);
     if (!amount || amount <= 0) throw new HttpError(400, "Invalid appointment price");
-    const serviceName = appointment.serviceId?.serviceName || "Salon Service";
+    const service: any = await (await servicesCollection()).findOne({
+      _id: { $in: idVariants(appointment.serviceId) },
+    } as any);
+    const serviceName = service?.serviceName || "Salon Service";
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -80,43 +89,56 @@ export async function webhookHandler(req: Request, res: Response) {
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       const session = event.data.object;
       const appointmentId = session.metadata?.appointmentId || session.client_reference_id;
-      if (appointmentId && mongoose.isValidObjectId(appointmentId)) {
-        const appointment: any = await Appointment.findById(appointmentId);
+      if (appointmentId && isValidObjectId(appointmentId)) {
+        const appointments = await appointmentsCollection();
+        const appointment: any = await appointments.findOne(idFilter(appointmentId) as any);
         if (appointment) {
-          appointment.paymentStatus = "paid";
-          await appointment.save();
+          await appointments.updateOne(
+            { _id: appointment._id },
+            { $set: { paymentStatus: "paid", updatedAt: new Date() } }
+          );
           const amount = session.amount_total ? session.amount_total / 100 : appointment.servicePrice;
-          await Transaction.findOneAndUpdate(
+          const now = new Date();
+          await (await transactionsCollection()).updateOne(
             { stripeSessionId: session.id },
             {
-              appointmentId: appointment._id,
-              customerId: appointment.customerId,
-              amount,
-              currency: session.currency || process.env.STRIPE_CURRENCY || "usd",
-              stripeSessionId: session.id,
-              status: "paid",
+              $set: {
+                appointmentId: appointment._id,
+                customerId: appointment.customerId,
+                amount,
+                currency: session.currency || process.env.STRIPE_CURRENCY || "usd",
+                stripeSessionId: session.id,
+                status: "paid",
+                updatedAt: now,
+              },
+              $setOnInsert: { _id: new ObjectId(), createdAt: now },
             },
-            { upsert: true, returnDocument: 'after' }
+            { upsert: true }
           );
         }
       }
     } else if (event.type === "checkout.session.async_payment_failed") {
       const session = event.data.object;
       const appointmentId = session.metadata?.appointmentId || session.client_reference_id;
-      if (appointmentId && mongoose.isValidObjectId(appointmentId)) {
-        const appointment: any = await Appointment.findById(appointmentId);
+      if (appointmentId && isValidObjectId(appointmentId)) {
+        const appointment: any = await (await appointmentsCollection()).findOne(idFilter(appointmentId) as any);
         if (appointment) {
-          await Transaction.findOneAndUpdate(
+          const now = new Date();
+          await (await transactionsCollection()).updateOne(
             { stripeSessionId: session.id },
             {
-              appointmentId: appointment._id,
-              customerId: appointment.customerId,
-              amount: session.amount_total ? session.amount_total / 100 : appointment.servicePrice,
-              currency: session.currency || "usd",
-              stripeSessionId: session.id,
-              status: "failed",
+              $set: {
+                appointmentId: appointment._id,
+                customerId: appointment.customerId,
+                amount: session.amount_total ? session.amount_total / 100 : appointment.servicePrice,
+                currency: session.currency || "usd",
+                stripeSessionId: session.id,
+                status: "failed",
+                updatedAt: now,
+              },
+              $setOnInsert: { _id: new ObjectId(), createdAt: now },
             },
-            { upsert: true, returnDocument: 'after' }
+            { upsert: true }
           );
         }
       }

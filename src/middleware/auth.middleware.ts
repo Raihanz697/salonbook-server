@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import User from "../models/User";
+import { idFilter, usersCollection } from "../config/db";
 import { HttpError, asyncHandler } from "../utils/httpError";
 
 export interface JwtPayloadUser {
@@ -31,13 +31,19 @@ export function signToken(user: { _id: any; email: string; role: string; name?: 
   });
 }
 
+async function findUserById(id: string) {
+  const users = await usersCollection();
+  return users.findOne(idFilter(id) as any);
+}
+
 async function loadUserFromDb(idOrEmail?: string | null, email?: string | null) {
+  const users = await usersCollection();
   if (idOrEmail && /^[a-f\d]{24}$/i.test(idOrEmail)) {
-    const byId = await User.findById(idOrEmail);
+    const byId = await users.findOne(idFilter(idOrEmail) as any);
     if (byId) return byId;
   }
   const key = email || idOrEmail;
-  if (key) return User.findOne({ email: String(key).toLowerCase() });
+  if (key) return users.findOne({ email: String(key).toLowerCase() });
   return null;
 }
 
@@ -53,7 +59,7 @@ export const verifyJWT = asyncHandler(async (req: Request, _res: Response, next:
     throw new HttpError(401, "Unauthorized: invalid or expired token");
   }
   const candidateId = payload.id || payload._id || payload.userId || payload.sub;
-  const dbUser = await loadUserFromDb(candidateId, payload.email);
+  const dbUser: any = await loadUserFromDb(candidateId, payload.email);
   if (!dbUser) throw new HttpError(401, "Unauthorized: user not found");
   if (dbUser.isBlocked) throw new HttpError(403, "Forbidden: user is blocked");
   const id = String(dbUser._id);
@@ -73,7 +79,7 @@ export const verifyJWT = asyncHandler(async (req: Request, _res: Response, next:
 /** Admin check — role re-read from DB (falls back to req.user loaded by verifyJWT). */
 export const verifyAdmin = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
   if (!req.user) throw new HttpError(401, "Unauthorized: no authenticated user");
-  const dbUser = await User.findById(req.user.id).lean();
+  const dbUser: any = await findUserById(req.user.id);
   const role = dbUser?.role || req.user.role;
   if (dbUser?.isBlocked) throw new HttpError(403, "Forbidden: user is blocked");
   if (role !== "admin") throw new HttpError(403, "Forbidden: admin access required");
@@ -84,7 +90,7 @@ export const verifyAdmin = asyncHandler(async (req: Request, _res: Response, nex
 /** Customer check — role must be 'customer' and not blocked. */
 export const verifyCustomer = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
   if (!req.user) throw new HttpError(401, "Unauthorized: no authenticated user");
-  const dbUser = await User.findById(req.user.id).lean();
+  const dbUser: any = await findUserById(req.user.id);
   const role = dbUser?.role || req.user.role;
   if (dbUser?.isBlocked || req.user.isBlocked) throw new HttpError(403, "Forbidden: user is blocked");
   if (role !== "customer") throw new HttpError(403, "Forbidden: customer access required");

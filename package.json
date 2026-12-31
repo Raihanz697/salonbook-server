@@ -1,7 +1,7 @@
 {
   "name": "salonbook-server",
   "version": "1.0.0",
-  "description": "SalonBook — Salon Appointment Booking Platform backend (Express + MongoDB/Mongoose + TypeScript + Stripe)",
+  "description": "SalonBook — Salon Appointment Booking Platform backend (Express + MongoDB native driver + TypeScript + Stripe)",
   "main": "dist/src/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -14,7 +14,6 @@
     "salonbook",
     "express",
     "mongodb",
-    "mongoose",
     "typescript",
     "stripe"
   ],
@@ -25,7 +24,7 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.14.2",
+    "mongodb": "^8.0.0",
     "stripe": "^23.4.0"
   },
   "devDependencies": {

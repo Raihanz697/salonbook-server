@@ -10,16 +10,6 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   let status = err instanceof HttpError ? err.statusCode : err.statusCode || 500;
   let message = err.message || "Internal server error";
 
-  if (err?.name === "ValidationError") {
-    status = 400;
-    message = Object.values(err.errors || {})
-      .map((e: any) => e.message)
-      .join(", ") || message;
-  }
-  if (err?.name === "CastError") {
-    status = 404;
-    message = `Invalid ${err.path}: ${err.value}`;
-  }
   if (err?.code === 11000) {
     status = 409;
     message = "Duplicate value for unique field";
