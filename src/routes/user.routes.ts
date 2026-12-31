@@ -22,7 +22,7 @@ router.patch(
     if (b.image !== undefined) update.image = b.image;
     if (b.phone !== undefined) update.phone = b.phone;
     // role, isBlocked, email are intentionally never updatable here.
-    const user = await User.findByIdAndUpdate(req.user!.id, { $set: update }, { new: true, runValidators: true });
+    const user = await User.findByIdAndUpdate(req.user!.id, { $set: update }, { returnDocument: 'after', runValidators: true });
     if (!user) throw new HttpError(404, "User not found");
     res.json({ success: true, data: pub(user), user: pub(user) });
   })
@@ -35,7 +35,7 @@ router.get(
   verifyAdmin,
   asyncHandler(async (req, res) => {
     const role = req.query.role ? String(req.query.role) : "customer";
-    const users = await User.find({ role }).sort({ createdAt: -1 });
+    const users = await User.find({ role } as any).sort({ createdAt: -1 });
     res.json({ success: true, data: users.map(pub), users: users.map(pub) });
   })
 );

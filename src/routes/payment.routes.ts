@@ -96,7 +96,7 @@ export async function webhookHandler(req: Request, res: Response) {
               stripeSessionId: session.id,
               status: "paid",
             },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
           );
         }
       }
@@ -116,7 +116,7 @@ export async function webhookHandler(req: Request, res: Response) {
               stripeSessionId: session.id,
               status: "failed",
             },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
           );
         }
       }

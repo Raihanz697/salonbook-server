@@ -93,7 +93,7 @@ router.patch(
     validatePositive(b, true);
     if (b.status !== undefined && !["active", "inactive"].includes(b.status))
       throw new HttpError(400, "status must be active or inactive");
-    const service = await Service.findByIdAndUpdate(req.params.id, { $set: pickService(b) }, { new: true, runValidators: true });
+    const service = await Service.findByIdAndUpdate(req.params.id, { $set: pickService(b) }, { returnDocument: 'after', runValidators: true });
     if (!service) throw new HttpError(404, "Service not found");
     res.json({ success: true, data: service, service });
   })

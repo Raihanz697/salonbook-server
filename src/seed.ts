@@ -94,13 +94,13 @@ async function seed() {
         isBlocked: false,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
   console.log(`Admin seeded: ${admin.email} (${admin._id})`);
 
   let count = 0;
   for (const s of services) {
-    await Service.findOneAndUpdate({ serviceName: s.serviceName }, { $set: s }, { upsert: true, new: true });
+    await Service.findOneAndUpdate({ serviceName: s.serviceName }, { $set: s }, { upsert: true, returnDocument: 'after' });
     count++;
   }
   console.log(`Seeded ${count} active services`);
