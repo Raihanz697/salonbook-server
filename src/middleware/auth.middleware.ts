@@ -14,6 +14,14 @@ export interface JwtPayloadUser {
   isBlocked?: boolean;
 }
 
+declare global {
+  namespace Express {
+    interface Request {
+      user?: JwtPayloadUser;
+    }
+  }
+}
+
 export function getJwtSecret(): string {
   return (
     process.env.JWT_SECRET ||
