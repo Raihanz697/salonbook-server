@@ -11,5 +11,5 @@ export default async function handler(req: Request, res: Response, next?: NextFu
   } catch (e) {
     return next ? next(e) : res.status(500).json({ success: false, message: "Database connection failed" });
   }
-  return app(req, res, next);
+  return next ? app(req, res, next) : (app as any)(req, res);
 }

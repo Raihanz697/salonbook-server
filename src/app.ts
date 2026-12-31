@@ -4,6 +4,8 @@ import authRoutes from "./routes/auth.routes";
 import serviceRoutes from "./routes/service.routes";
 import appointmentRoutes from "./routes/appointment.routes";
 import userRoutes from "./routes/user.routes";
+import paymentRoutes, { webhookHandler } from "./routes/payment.routes";
+import transactionRoutes from "./routes/transaction.routes";
 import { errorHandler, notFound } from "./middleware/error.middleware";
 
 const app = express();
@@ -29,6 +31,9 @@ app.use(
   })
 );
 
+// Stripe webhook must receive the raw body for signature verification — register before express.json()
+app.post("/api/payments/webhook", express.raw({ type: "application/json" }), webhookHandler);
+
 app.use(express.json());
 
 app.get("/", (_req, res) => res.json({ success: true, message: "SalonBook API is running" }));
@@ -38,6 +43,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/services", serviceRoutes);
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/transactions", transactionRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
