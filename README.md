@@ -15,6 +15,7 @@ Stripe Checkout (verified through a raw-body webhook).
 
 ## Database Collections (4)
 
+
 | Collection              | Fields                                                                                                                                                                |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `users`                 | `name`, `email` (unique), `image`, `role: 'customer' \| 'admin'`, `isBlocked: boolean`, `phone?` — managed by BetterAuth on the client, mirrored here                  |
